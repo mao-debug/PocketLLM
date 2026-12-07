@@ -1,7 +1,7 @@
-name: Windows launcher checks
+name: Windows
 on:
   push:
-    branches: [main]
+    branches: [main, desktop-preview]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,44 +9,27 @@ permissions:
 jobs:
   check:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Exercise packaged launcher
+      - name: Build and test Windows desktop launcher
         shell: pwsh
         run: |
-          git archive --format=zip -o PocketLLM-Windows.zip HEAD PocketLLM.ps1 PocketLLM.bat Start-Qwen.bat Start-LFM.bat README.md LICENSE Models Portable
-          Expand-Archive PocketLLM-Windows.zip 'Test drive'
-          cd 'Test drive'
-          New-Item -ItemType Directory 'Models/Nested folder'
-          Set-Content 'Models/Nested folder/Qwen3.5-9B test.gguf' 'invalid'
-          Set-Content 'Models/LFM2.5-8B-A1B.gguf' 'invalid'
-          Set-Content 'Models/mmproj-test.gguf' 'ignored'
-          foreach ($name in 'PocketLLM','Start-LFM','Start-Qwen') {
-            $output = & ".\$name.bat" -Check
-            $expected = if ($name -eq 'PocketLLM') {2} else {1}
-            if ($LASTEXITCODE -ne 0 -or "$output" -notlike "*Found $expected model(s). Selected port *") { throw "$name failed $output" }
-          }
+          ./build.cmd
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          ./PocketLLM.exe --test | Out-Host
+          if ($LASTEXITCODE) { throw 'Unit tests failed' }
+      - name: Install verified runtime and weights, generate tokens and stop
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          ./PocketLLM.exe --test online | Out-Host
+          if ($LASTEXITCODE) { throw 'Inference failed' }
+      - name: Package launcher only
+        run: Compress-Archive -Path PocketLLM.exe,README.md,LICENSE,Models,Portable -DestinationPath PocketLLM-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: launcher
           path: PocketLLM-Windows.zip
-  publish:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: launcher
-      - name: Publish initial preview once
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if gh release view v0.2.0 >/dev/null 2>&1; then exit 0; fi
-          sha256sum PocketLLM-Windows.zip > SHA256SUMS.txt
-          gh release create v0.2.0 PocketLLM-Windows.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "PocketLLM 0.2.0 - Windows preview" --notes "Download PocketLLM-Windows.zip and extract it. Add your own llama.cpp Windows CPU runtime and single-file GGUF model as described in README.md. This preview adds a model picker, automatic port selection and server health checks. No weights or binaries included. Tested for discovery, not full inference on all hardware."
