@@ -1,62 +1,48 @@
 # PocketLLM
 
-**Run a local chat model from a USB drive on Windows.** Bring your own GGUF file and a compatible [llama.cpp](https://github.com/ggml-org/llama.cpp) build. Double-click a launcher and wait for the chat page to open. Once prepared, the drive can work offline without LM Studio.
+**Carry a local AI chat setup on a USB drive.** Pick a GGUF model on a Windows PC and PocketLLM starts [llama.cpp](https://github.com/ggml-org/llama.cpp) and opens its chat interface in your browser. Once the drive is prepared you can chat offline without LM Studio or a cloud account.
 
-[Download the launchers](https://github.com/mao-debug/PocketLLM/archive/refs/heads/main.zip) · [How it works](#how-it-works) · [Test the launcher](#test-the-launcher)
+[Windows downloads](https://github.com/mao-debug/PocketLLM/releases) · [Source ZIP](https://github.com/mao-debug/PocketLLM/archive/refs/heads/main.zip) · [Report a problem](https://github.com/mao-debug/PocketLLM/issues/new)
 
-## Set up the drive
+**0.2.0 · Windows preview** | Bring your own runtime and weights. The launcher contains no model, browser extension or installer.
 
-1. Extract the project ZIP. Copy both BAT files into a folder named `OfflineAI` on your USB. Use a drive that supports files above 4 GiB, such as exFAT or NTFS.
-2. Download a compatible Windows x64 CPU build from [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases). Extract the executable and its companion DLLs together so the server sits at `OfflineAI\Portable\llama-server.exe`.
-3. Create `OfflineAI\Models` and copy **one** matching text model into it. Subfolders work. Keep only one match per launcher because the last match wins.
+## First run
 
-| Double-click | Example filename |
+1. Download **PocketLLM-Windows.zip** from Releases or use the source ZIP. Extract it before running anything. Keep the scripts, Models and Portable together. A local folder works too. For models over 4 GiB use exFAT or NTFS.
+2. Get the **Windows x64 CPU** ZIP from [official llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases). Use a recent build supporting `--offline` and `--cors-origins` (tested for argument compatibility with b13051). Extract the whole archive into Portable. Check that `Portable\llama-server.exe` sits beside its DLLs.
+3. Copy a compatible single-file text model into Models. For a small first download, try [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main) and choose a Q4_K_M file. Review the publisher's terms. Subfolders and spaces work.
+4. Double-click **PocketLLM.bat**. With one file the launcher proceeds automatically. With several, enter a number or Q to quit. Keep the terminal open. If the tab does not appear, use the URL printed after loading.
+5. Ask a question. To stop, press **Ctrl+C** in the terminal and confirm if prompted. Wait for llama-server to exit before ejecting. Closing a tab alone leaves the server running.
+
+**Already using the original launchers?** Copy all three BAT files **and PocketLLM.ps1** into your existing OfflineAI folder. Keep your original Models and Portable folders. Start-LFM and Start-Qwen filter filenames beginning with LFM2.5-8B-A1B and Qwen3.5-9B respectively.
+
+## What runs where
+
+| Component | Responsibility |
 | --- | --- |
-| [Start-LFM.bat](Start-LFM.bat) | [LFM2.5-8B-A1B-Abliterated-Q4_K_M.gguf](https://huggingface.co/PocketAiHub/LFM2.5-8B-A1B-Abliterated/tree/main) |
-| [Start-Qwen.bat](Start-Qwen.bat) | [Qwen3.5-9B-abliterated-Q4_K_M.gguf](https://huggingface.co/lukey03/Qwen3.5-9B-abliterated-GGUF/tree/main) |
+| BAT shortcuts | Resolve the USB path and start PowerShell 7 when installed in its standard location, otherwise Windows PowerShell. |
+| PocketLLM.ps1 | Find candidates, prompt for a choice, check the GGUF signature and ask Windows for a free loopback port. |
+| llama-server | Load weights on the host PC, run inference and serve the web UI. The launcher polls /health until HTTP 200 or a five-minute timeout. |
 
-4. Run one launcher on a trusted Windows PC with Windows PowerShell, a browser and enough free RAM for the model plus working memory. Leave the terminal open. If the browser stays closed, open the URL printed in that window after the server is ready.
-5. Press **Ctrl+C** in the terminal, confirm termination if prompted, and wait for the server to exit before ejecting the drive. Closing the browser alone leaves the server running.
+The original prototype failed when port 8080 was unavailable. Windows now chooses a port each run. There is a short gap between releasing the test socket and starting the server. Relaunch if binding fails.
 
-## How it works
+The 4,096-token context meter shows conversation capacity. Start a new chat when the context fills. There is no message quota. Up to four CPU threads are requested. Speed depends on the host, and weights need RAM plus working space.
 
-The first prototype always used port 8080. When Windows refused that address, the server exited before loading the model. Both scripts now ask Windows to choose a port each time.
+## Troubleshooting
 
-| Code | Purpose |
-| --- | --- |
-| `cd /d "%~dp0"` | Start in the script's own directory even when the USB drive letter changes. |
-| `for /r` | Search Models recursively for the selected family and Q4_K_M filename pattern. |
-| `TcpListener` on port 0 | Ask Windows for an available loopback port, read its number and release it. |
-| `llama-server.exe` | Run inference on the host computer with four threads and a 4,096-token context. |
-| `/health` | A background PowerShell process checks readiness up to 120 times and opens the browser on HTTP 200. |
+- **Script blocked** — Review the source. On a personal PC with RemoteSigned, check the trusted ZIP's Properties for Unblock before extracting. Follow local policy on managed machines. The launcher makes no policy changes.
+- **No models** — Check the extension. Split weights and projection files are excluded. A valid header alone cannot prove model compatibility.
+- **Unknown option or missing DLL** — Update the full CPU runtime in Portable. Avoid mixing builds.
+- **Slow loading or early exit** — Try a smaller model, close memory-heavy applications and read the first server error. After five minutes the browser check stops but the server may continue loading.
 
-The server and chat interface come from llama.cpp. PocketLLM handles startup. The context meter tracks how much of the current conversation fits in memory. Start a new chat when it fills. There is no message quota.
+## Privacy and scope
 
-## Test the launcher
+Use a trusted PC with permission. The server binds to 127.0.0.1 and limits browser origins to its own URL. It has no API key. Other local software may access it. Browser data can remain on the host. PocketLLM collects no usage telemetry. Avoid sensitive chats on shared computers.
 
-In Command Prompt, run these from the project directory. An empty file with the matching name in a disposable test folder is sufficient for these checks. Never use a placeholder for inference.
+## Testing and contributing
 
-```bat
-Start-LFM.bat check
-Start-LFM.bat portcheck
-Start-Qwen.bat check
-Start-Qwen.bat portcheck
-```
+Run `PocketLLM.bat -Check` from Command Prompt to list candidates and test port allocation without launching a server. The Windows workflow exercises all shortcuts in an extracted folder with spaces and placeholder files. For a real smoke test, disconnect from the network, ask a question, stop the process and verify the URL stops responding.
 
-Expect a matching path and a selected port for each family. These checks skip server startup and do not validate weights. For an end-to-end test, launch with real weights, ask a short question offline, stop the server and verify that the printed address stops responding.
+The original LFM launcher produced a reply on one Windows laptop. This preview needs broader end-to-end testing. Report Windows version, runtime build, model filename and redacted error output in an issue. Do not include private chats. Small pull requests with a reproduction and test are welcome.
 
-**Prototype status** — LFM produced a reply on one Windows laptop. Both scripts passed filename discovery and port selection checks. Qwen inference and broader hardware compatibility remain unverified.
-
-## Troubleshooting and privacy
-
-- **Model missing** — Check the filename pattern, extension and folder placement. A GGUF file is data. Open the BAT file.
-- **Missing DLL** — Extract the complete runtime package again and check that it matches your CPU.
-- **Bind error** — Relaunch. A different process can claim the selected port before the server binds. The helper can keep polling after startup fails.
-- **Slow replies** — Close other heavy applications. The USB stores the files while the host supplies memory and compute.
-- **Shared machines** — The server listens on 127.0.0.1 without an API key. Local programs and potentially browser pages can access it. Use trusted devices, close unrelated sites and avoid sensitive prompts. Browser history and chat data may remain on the host.
-
-## Roadmap and contributions
-
-Next steps are a model picker, duplicate detection, memory checks and tighter coordination between server startup and shutdown. A native C++ launcher is planned. To report a problem, [open an issue](https://github.com/mao-debug/PocketLLM/issues/new) with your Windows version, llama.cpp build, model filename and redacted error output. Leave out chats and personal paths.
-
-The [MIT license](LICENSE) covers the launcher code. Downloaded runtimes and model weights retain their own licenses.
+Next up are hardware-aware defaults and memory estimates. [MIT](LICENSE) covers the launcher. Third-party components retain their own licenses.

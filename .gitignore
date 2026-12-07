@@ -1,11 +1,13 @@
-Models/
-Portable/
+Models/*
+!Models/README.md
+Portable/*
+!Portable/README.md
 *.gguf
-*.dll
 *.exe
+*.dll
 *.zip
 *.log
 .env
 Documents/
-Backups/
 Chats/
+Backups/
