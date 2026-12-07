@@ -1,1 +1,1 @@
-Place single-file text GGUF models here or in subfolders. Keep weights out of Git.
+Store single-file text GGUF weights here. Use Refresh to rescan. Do not commit weights.

@@ -1,1 +1,1 @@
-Extract the official llama.cpp Windows x64 CPU archive here. Place llama-server.exe and all companion DLLs beside this file.
+Set up drive installs the CPU runtime here. Keep all extracted libraries beside llama-server.exe.
