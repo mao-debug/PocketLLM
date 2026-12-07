@@ -21,14 +21,21 @@ jobs:
           if ($LASTEXITCODE) { throw 'Build failed' }
           ./PocketLLM.exe --test | Out-Host
           if ($LASTEXITCODE) { throw 'Unit tests failed' }
+      - name: Test extracted app in a folder with spaces
+        run: |
+          Compress-Archive -Path PocketLLM.exe,README.md,LICENSE,Models,Portable -DestinationPath PocketLLM-Windows.zip
+          Expand-Archive PocketLLM-Windows.zip 'Test drive'
+          cd 'Test drive'
+          ./PocketLLM.exe --test ui | Out-Host
+          if ($LASTEXITCODE) { throw 'UI failed' }
       - name: Install verified runtime and weights, generate tokens and stop
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
+          cd 'Test drive'
+          $env:POCKET_FULL='1'
           ./PocketLLM.exe --test online | Out-Host
           if ($LASTEXITCODE) { throw 'Inference failed' }
-      - name: Package launcher only
-        run: Compress-Archive -Path PocketLLM.exe,README.md,LICENSE,Models,Portable -DestinationPath PocketLLM-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: launcher

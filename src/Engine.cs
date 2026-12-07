@@ -13,6 +13,9 @@ using System.Web.Script.Serialization;
 
 namespace Pocket {
 public static class Kit {
+    public static readonly string[] Sizes={"0.5","1.5","3"};
+    public static readonly int[] Space={550,1200,2200};
+    public static readonly string[] Hashes={ModelHash,"6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e","626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"};
     public const long GB=1073741824;
     public const string Model="qwen2.5-0.5b-instruct-q4_k_m.gguf";
     public const string RuntimeUrl="https://github.com/ggml-org/llama.cpp/releases/download/b13051/llama-b13051-bin-win-cpu-x64.zip";
@@ -51,17 +54,27 @@ public static class Kit {
     public static string Server(string root){return Path.Combine(root,@"Portable\llama-server.exe");}
     static void Fetch(string url,string path,string hash,Action<string> say){
         say("Downloading "+Path.GetFileName(path)+" ...");
-        using(var w=new WebClient()){w.Headers["User-Agent"]="PocketLLM/0.5";w.DownloadFile(url,path);}
+        using(var w=new WebClient()){w.Headers["User-Agent"]="PocketLLM/0.5";using(var input=w.OpenRead(url))using(var output=File.Create(path)){
+                byte[] chunk=new byte[131072];int count;long next=0;
+                while((count=input.Read(chunk,0,chunk.Length))>0){
+                    output.Write(chunk,0,count);
+                    if(output.Length>=next){say("Downloading "+Path.GetFileName(path)+"   /   "+(output.Length/1048576)+" MiB received");next=output.Length+33554432;}
+                }
+            }}
         say("Checking SHA-256 ..."); Verify(path,hash);
     }
-    public static void Setup(string root,bool starter,Action<string> say){
+    public static void Setup(string root,int index,Action<string> say){
+        bool starter=index>=0;
+        int slot=Math.Max(index,0);
+        string name=Model.Replace("0.5",Sizes[slot]);
+        string source=ModelUrl.Replace("0.5",Sizes[slot]);
         Directory.CreateDirectory(root);
         string models=Path.Combine(root,"Models"), portable=Path.Combine(root,"Portable");
         Directory.CreateDirectory(models);
         var drive=new DriveInfo(Path.GetPathRoot(root));
-        string target=Path.Combine(models,Model);
+        string target=Path.Combine(models,name);
         bool engine=!File.Exists(Server(root)), weights=starter&&!File.Exists(target);
-        if(drive.AvailableFreeSpace<(engine?150L:0)*1048576+(weights?550L:0)*1048576)
+        if(drive.AvailableFreeSpace<(engine?150L:0)*1048576+(weights?(long)Space[slot]:0)*1048576)
             throw new IOException("Not enough space on the destination drive.");
         if(engine && Directory.Exists(portable) && Directory.GetFiles(portable).Any(x=>!x.EndsWith("README.md",StringComparison.OrdinalIgnoreCase)))
             throw new IOException("Incomplete Portable folder. Choose a fresh folder to avoid mixing builds.");
@@ -78,9 +91,9 @@ public static class Kit {
                     File.Move(file,Path.Combine(portable,Path.GetFileName(file)));
             }
             if(weights){
-                string temp=Path.Combine(stage,Model);
-                Fetch(ModelUrl,temp,ModelHash,say); File.Move(temp,target);
-            } else if(starter) Verify(target,ModelHash);
+                string temp=Path.Combine(stage,name);
+                Fetch(source,temp,Hashes[slot],say); File.Move(temp,target);
+            } else if(starter) Verify(target,Hashes[slot]);
             string dest=Path.Combine(root,"PocketLLM.exe");
             if(!File.Exists(dest))File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location,dest);
             say("Ready. Open PocketLLM.exe on the target drive.");

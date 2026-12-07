@@ -27,7 +27,14 @@ public static class Tests {
                 if(!String.IsNullOrEmpty(zip)){Kit.Verify(zip,Kit.RuntimeHash);Assert(true,"runtime archive checksum");}
             }
             if(online){
-                Kit.Setup(root,true,Console.WriteLine);
+                Kit.Setup(root,0,Console.WriteLine);
+                Kit.Setup(root,0,Console.WriteLine);
+                Assert(Kit.List(root).Length==3,"idempotent setup");
+                if(Environment.GetEnvironmentVariable("POCKET_FULL")=="1"){
+                    Kit.Setup(root,1,Console.WriteLine);
+                    Kit.Setup(root,2,Console.WriteLine);
+                    Assert(Kit.List(root).Length==5,"verified three model catalog");
+                }
                 FileInfo file=new FileInfo(Path.Combine(root,"Models",Kit.Model));
                 Assert(Kit.Header(file.FullName),"real model header");
                 string url;
@@ -35,7 +42,8 @@ public static class Tests {
                     s.Start(root,file,Kit.Threads,2048,()=>false);
                     url=s.Url;Console.WriteLine(s.Bench());
                     var result=s.Request("/v1/chat/completions","{\"messages\":[{\"role\":\"user\",\"content\":\"Say hello\"}],\"max_tokens\":16,\"temperature\":0}",120000);
-                    Assert(result.Contains("\"content\"") && result.Contains("\"choices\""),"chat endpoint");
+                    dynamic chat=new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(result);
+                    Assert(!String.IsNullOrWhiteSpace((string)chat["choices"][0]["message"]["content"]),"chat endpoint");
                 }
                 Assert(File.Exists(Path.Combine(root,"PocketLLM.exe")),"portable executable");
                 using(var socket=new System.Net.Sockets.TcpClient()){
