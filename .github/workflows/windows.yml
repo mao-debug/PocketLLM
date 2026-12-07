@@ -23,9 +23,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unit tests failed' }
       - name: Test extracted app in a folder with spaces
         run: |
-          Compress-Archive -Path PocketLLM.exe,README.md,LICENSE,Models,Portable -DestinationPath PocketLLM-Windows.zip
+          Compress-Archive -Path PocketLLM.exe,README.md,LEARN.md,CHANGELOG.md,LICENSE,Models,Portable -DestinationPath PocketLLM-Windows.zip
           Expand-Archive PocketLLM-Windows.zip 'Test drive'
           cd 'Test drive'
+          foreach ($file in 'PocketLLM.exe','LEARN.md','README.md','LICENSE','CHANGELOG.md','Models','Portable') {
+            if (!(Test-Path -LiteralPath $file)) { throw "Missing package item $file" }
+          }
           ./PocketLLM.exe --test ui | Out-Host
           if ($LASTEXITCODE) { throw 'UI failed' }
       - name: Install verified runtime and weights, generate tokens and stop
@@ -42,7 +45,7 @@ jobs:
           path: PocketLLM-Windows.zip
   publish:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.5.1 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -55,6 +58,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view v0.5.0 >/dev/null 2>&1; then exit 0; fi
+          if gh release view v0.5.1 >/dev/null 2>&1; then exit 0; fi
           sha256sum PocketLLM-Windows.zip > SHA256SUMS.txt
-          gh release create v0.5.0 PocketLLM-Windows.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "PocketLLM 0.5.0 - Windows desktop preview" --notes "Extract PocketLLM-Windows.zip, open PocketLLM.exe, select Qwen 0.5B and choose Set up drive. Pick a fresh folder on a trusted drive. Setup downloads and verifies llama.cpp and your model. Open chat and use Benchmark to measure your PC. Windows x64 CPU only, unsigned preview. Includes no model weights. Physical USB testing on a second PC is pending. See README.md for requirements, privacy and existing drive instructions."
+          cat > notes.md <<'NOTES'
+          **[Download PocketLLM-Windows.zip](https://github.com/mao-debug/PocketLLM/releases/download/v0.5.1/PocketLLM-Windows.zip)** for Windows 10/11 x64 with .NET Framework 4.8. The source archives require compilation.
+
+          1. Check SHA256SUMS.txt, extract the ZIP and open PocketLLM.exe.
+          2. Choose Qwen 0.5B and select **Set up drive**. Confirm the USB or local destination. First setup needs internet and downloads about 520 MB.
+          3. Choose **Open chat**. Click **Stop** before closing and ejecting the drive.
+
+          This patch includes the engineering guide, upgrade instructions and changelog. Inference behavior is unchanged from 0.5.0.
+
+          **Preview limits** — Unsigned CPU build. Automated tests cover all three catalog models and folder relocation. Testing a physical drive across two PCs is pending. Browser data may stay on the host.
+
+          [User guide](https://github.com/mao-debug/PocketLLM/blob/v0.5.1/README.md) · [Report a problem](https://github.com/mao-debug/PocketLLM/issues/new/choose)
+          NOTES
+          gh release create v0.5.1 PocketLLM-Windows.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "PocketLLM 0.5.1 · Portable AI for Windows" --notes-file notes.md

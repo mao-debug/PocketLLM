@@ -34,7 +34,7 @@ class Window : Form {
         Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(244,248,249);
         ClientSize=new Size(760,580);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
         TextAt("PocketLLM",26,17,420,43,22,true);
-        TextAt("WINDOWS    /    CPU    /    0.5.0",505,30,235,26,10,true).ForeColor=teal;
+        TextAt("WINDOWS    /    CPU    /    0.5.1",505,30,235,26,10,true).ForeColor=teal;
         hardware=TextAt("",28,72,706,26,11,true);
         adapter=TextAt("Checking display hardware...",28,100,706,23,9);
         path=TextAt("",28,132,274,45,9);
