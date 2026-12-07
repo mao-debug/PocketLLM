@@ -1,0 +1,11 @@
+Models/
+Portable/
+*.gguf
+*.dll
+*.exe
+*.zip
+*.log
+.env
+Documents/
+Backups/
+Chats/
